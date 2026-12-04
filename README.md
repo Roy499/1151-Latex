@@ -12,3 +12,8 @@ B130 電腦的金鑰目錄
 ```
 C:\Users\user\.ssh
 ```
+
+2026/12/4 Week12
+
+- [Electronic Markets
+The International Journal on Networked Business](https://link.springer.com/journal/12525/submission-guidelines)
