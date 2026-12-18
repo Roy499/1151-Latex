@@ -104,7 +104,7 @@
 %\conference{} % An extended version of a conference paper
 
 % Abstract (Do not insert blank lines, i.e. \\) 
-\abstract{大學校園的建築分散、處室眾多，新生與訪客常難以依靠靜態地圖找到目的地。本文提出「智慧校園導覽系統」的設計，目標是讓使用者以地點名稱查詢，並取得合適的步行路線。方法上，系統將校園抽象為加權圖，以節點表示建築入口與路口、以邊表示可通行的路段，再以 Dijkstra 演算法計算成本最低的路線；路段成本可依距離、坡度與階梯調整，以支援無障礙路線。本文說明系統的功能規劃、分層架構、路徑規劃模型與其正確性證明，並討論資料維護與定位誤差等限制。此設計將地圖資料、路徑計算與使用者介面分離，便於後續擴充室內導覽與即時路況等功能。}
+\abstract{大學校園的建築分散、處室眾多，而且常有階梯與陡坡，新生、訪客與行動不便者難以依靠靜態地圖找到合適的路線。本文提出「智慧校園導覽系統」的設計，將校園抽象為加權圖，並以包含長度、坡度與階梯的成本函數，讓同一份地圖資料同時支援一般模式與無障礙模式。路徑規劃以 Dijkstra 演算法與二元堆積實作，並在 8 個地點、13 個路段的示意路網上測試。784 次查詢的結果全部與暴力列舉法一致；無障礙模式的 28 組路線都避開了階梯，平均長度增加約 24\%。在 10,000 個節點的格狀路網中，單次查詢時間的中位數約為 11 毫秒。結果顯示，此設計能以單一模型兼顧不同使用者的需求，並具備即時查詢的能力；實際導入前，仍須測量校園路段資料並進行使用者評估。}
 
 % Keywords
 \keyword{智慧校園; 校園導覽; 路徑規劃; Dijkstra 演算法; 加權圖; 無障礙路線}
@@ -164,35 +164,58 @@
 \begin{document}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begingroup\small\setstretch{1.02}
 \tableofcontents
+\endgroup
 \themebody
 \setcounter{section}{-1}
 \section{文件概述}
 
-本文介紹智慧校園導覽系統的設計。第 1 節說明研究背景與目的，第 2 節說明系統架構與方法，第 3 節呈現功能規劃、圖表、數學模型與程式碼，第 4 節討論設計上的取捨與限制，第 5 節總結全文並提出後續工作。
-
-本文以 MDPI 期刊模板排版，並以 xelatex 編譯。文末的參考文獻為模板的格式示例，用來示範各類文獻的引用方式，包括期刊論文 \citep{ref-journal}、書籍 \citep{ref-book1,ref-book2}，以及未出版著作、網站、研討會論文與學位論文 \citep{ref-unpublish,ref-url,ref-proceeding,ref-thesis}。
+本文介紹智慧校園導覽系統的設計，並以一個示意校園路網驗證路徑規劃的核心程式。第 1 節說明研究背景與目的，第 2 節說明系統架構、資料模型與測試方法，第 3 節呈現功能規劃、數學模型、程式實作與測試結果，第 4 節討論設計上的取捨與限制，第 5 節總結全文並提出後續工作。附錄 A 列出資料欄位與路網資料，附錄 B 整理測試項目。
 
 % The order of the section titles is different for some journals. Please refer to the "Instructions for Authors” on the journal homepage.
 
 \section{Introduction}
 
-大學校園通常由數十棟建築組成，教室、行政處室與公共設施分散各處。對新生、訪客與參加活動的校外人士而言，僅憑平面地圖或路標，往往難以判斷目的地位於哪一棟建築，以及該走哪一條路。一般的商用地圖雖能提供道路導航，但校園內的步道、階梯、建築側門與處室位置，不一定有完整的資料。
+大學校園通常由數十棟建築組成，教室、行政處室與公共設施分散各處。對新生、訪客與參加活動的校外人士而言，僅憑平面地圖或路標，往往難以判斷目的地位於哪一棟建築，以及該走哪一條路。商用地圖與 OpenStreetMap 等開放地圖 \citep{ref-osm} 能提供道路資料，但校園內的步道、階梯、建築側門與處室位置不一定完整，也不一定標示封閉中的路段。
 
-校園導覽也有其特殊需求。淡江大學淡水校園位於山坡上，最短的路線可能包含階梯或陡坡，對行動不便者或攜帶重物的使用者並不合適。因此，導覽系統除了計算距離，也應考慮路段的可及性，並允許使用者依自身需求選擇路線。
+校園導覽也有其特殊需求。淡江大學淡水校園位於山坡上，最短的路線可能包含階梯或陡坡，對輪椅使用者、推嬰兒車的家長或攜帶重物的訪客並不合適。若系統只回傳距離最短的路線，這些使用者可能走到階梯前才發現無法通行，必須折返。因此，導覽系統除了計算距離，也應把坡度與階梯納入考量，並讓使用者依自身需求選擇路線。
 
-本文的目的是設計一套智慧校園導覽系統，讓使用者能以名稱查詢地點，並取得符合需求的步行路線。本文的重點有三項：第一，以加權圖描述校園的地點與路段；第二，以可調整的成本函數同時支援一般路線與無障礙路線；第三，以分層架構分離資料、計算與介面，降低日後維護與擴充的成本。
+本文的目的是設計一套智慧校園導覽系統，讓使用者能以名稱查詢地點，並取得符合需求的步行路線。本文的主要內容有三項：
+\begin{itemize}
+\item 以加權圖描述校園的地點與路段，並將坡度、階梯與封閉狀態納入同一個資料模型；
+\item 以可調整的成本函數同時支援一般模式與無障礙模式，並推導避開階梯所需的權重條件；
+\item 以 Python 實作路徑規劃核心，用暴力列舉法驗證結果，並量測不同規模路網的查詢時間。
+\end{itemize}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Materials and Methods}
 
-系統採用三層式架構。展示層提供地點搜尋、地圖顯示與路線指引；服務層負責處理查詢、計算路線並回傳結果；資料層則儲存地點、路段與處室資訊。各層之間以固定的介面溝通，因此更換地圖元件或資料庫時，不需要改寫路徑計算的程式。
+\subsection{系統架構}
 
-校園地圖以加權圖 $G=(V,E)$ 表示。節點集合 $V$ 包含建築入口、路口與主要設施，邊集合 $E$ 包含可步行的路段。每個路段記錄長度、坡度、是否有階梯，以及目前是否開放。路徑規劃採用 Dijkstra 演算法，並以二元堆積實作優先佇列，時間複雜度為 $O((|V|+|E|)\log|V|)$。校園地圖的節點數遠少於城市路網，此複雜度足以應付即時查詢。
+系統採用三層式架構，如 Figure~\ref{fig3} 所示。展示層提供地點搜尋、地圖顯示與路線指引，介面的對比、字級與鍵盤操作以 WCAG 2.2 \citep{ref-wcag} 為設計依據；服務層負責名稱查詢、路徑規劃與路況管理；資料層則儲存地點、路段與封閉紀錄。各層之間以 API 溝通，因此更換地圖元件或資料庫時，不需要改寫路徑計算的程式。
 
-查詢流程分為四個步驟：系統先將使用者輸入的名稱對應到地點節點；接著依使用者選擇的模式決定各路段的成本；再由服務層計算成本最低的路線；最後由展示層在地圖上標示路線並列出轉向說明。若名稱對應到多個地點，系統會列出候選項目供使用者選擇。
+\subsection{資料模型}
 
-本文的內文初稿使用生成式人工智慧工具（Claude）協助撰寫。系統設計以下列原則為依歸：
+校園地圖以加權無向圖 $G=(V,E)$ 表示。節點集合 $V$ 包含建築入口、路口與主要設施，邊集合 $E$ 包含可步行的路段。每個路段記錄長度、坡度、是否有階梯與是否開放四項屬性，完整欄位列於附錄 A 的 Table~\ref{tab5}。將封閉狀態存放在路段上，而不是直接刪除路段，可以在施工或活動結束後立即恢復，也能保留歷史紀錄。
+
+\subsection{路徑規劃方法}
+
+路徑規劃採用 Dijkstra 演算法 \citep{ref-dijkstra}，並以二元堆積實作優先佇列，時間複雜度為 $O((|V|+|E|)\log|V|)$ \citep{ref-cormen}。本文也考慮過兩種替代方案。A* 演算法 \citep{ref-astar} 利用估計距離減少搜尋範圍，在大型路網中較快，但需要每個節點的座標；費波那契堆積 \citep{ref-fib} 的理論複雜度較低，但實作較為繁複。校園路網的規模不大，因此本文選擇實作簡單、容易驗證的二元堆積版本。
+
+一次查詢分為四個步驟：
+\begin{enumerate}
+\item 將使用者輸入的名稱對應到地點節點；若對應到多個地點，列出候選項目供使用者選擇；
+\item 依所選模式取得成本權重，並排除目前封閉的路段；
+\item 計算成本最低的路線；若無法到達，回報沒有可行路線，而不是回傳錯誤的結果；
+\item 在地圖上標示路線，並列出長度、階梯數與轉向說明。
+\end{enumerate}
+
+\subsection{測試方法}
+
+測試分為兩部分。正確性測試使用附錄 A 的示意路網，共 8 個地點與 13 個路段；其長度與坡度為設計用的假設值，並非實際測量資料。程式對每一組起訖點列舉所有簡單路徑，找出真正的最低成本，再與演算法的結果比對。效能測試則以固定亂數種子產生 $k\times k$ 的格狀路網，每種規模隨機查詢 100 次，記錄查詢時間的中位數與第 95 百分位數。測試環境為 Python 3.14.5 與 Windows 11，佇列使用標準函式庫的 \texttt{heapq} 模組 \citep{ref-heapq}。
+
+本文的內文初稿、示意路網與程式碼使用生成式人工智慧工具（Claude）協助產生。系統設計以下列原則為依歸：
 
 \begin{quote}
 導覽系統應提供適合使用者的路線，而不只是距離最短的路線。
@@ -201,35 +224,35 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Results}
 
-本節依序說明系統的功能規劃、圖表、路徑規劃的數學模型，以及程式碼範例。
-
 \subsection{系統功能規劃}
 \subsubsection{主要功能與操作流程}
 
 系統規劃的主要功能如下：
 \begin{itemize}
-\item	地點查詢：以建築、教室或處室名稱搜尋，並顯示所在位置；
-\item	路線規劃：計算兩地之間成本最低的步行路線；
-\item	無障礙模式：避開階梯與陡坡，提供較易通行的路線。
+\item	地點查詢：以建築、教室或處室名稱搜尋，並顯示所在建築與樓層；
+\item	路線規劃：計算兩地之間成本最低的步行路線，並顯示長度與階梯數；
+\item	無障礙模式：避開階梯與陡坡，提供較易通行的路線；
+\item	路況更新：管理者可標示封閉路段，後續查詢會立即改道；
+\item	資訊看板：在首頁以表格呈現公告或外部資料。
 \end{itemize}
 
 使用者的操作流程如下：
 \begin{enumerate}
-\item	輸入或在地圖上點選起點與目的地；
+\item	輸入起點與目的地，或直接在地圖上點選；
 \item	選擇一般模式或無障礙模式；
-\item	檢視路線與轉向說明，並依指引前往目的地。
+\item	檢視路線、長度與階梯數，並依轉向說明前往目的地。
 \end{enumerate}
 
-三項功能共用同一份地圖資料，只在成本函數上有所差異，因此新增導覽模式時不必重新建立地圖。
+一般模式與無障礙模式共用同一份地圖資料，只在成本權重上有所差異，因此新增導覽模式時不必重新建立地圖。
 
 \subsection{圖表說明}
 
-Figure~\ref{fig1} 為淡江大學校徽，作為系統的識別圖示。Table~\ref{tab1} 列出市場焦點資料，包含時間、名稱、最新價、漲跌與漲跌幅，作為資訊看板以表格呈現外部資料的範例。
+Figure~\ref{fig1} 為淡江大學校徽，作為系統的識別圖示。Table~\ref{tab1} 以市場焦點資料測試資訊看板的表格元件。這份資料同時包含中英文名稱、千分位、正負號與百分比，適合用來檢查欄位對齊與數字格式。
 
 \begin{figure}[H]
 \centering
 \logocard{cBlue}{3.6cm}
-\caption{This is a figure. Schemes follow the same formatting.\label{fig1}}
+\caption{淡江大學校徽，作為系統的識別圖示。\label{fig1}}
 \end{figure}
 
 \begin{table}[H] 
@@ -248,13 +271,8 @@ Figure~\ref{fig1} 為淡江大學校徽，作為系統的識別圖示。Table~\r
 \end{tabularx}
 \end{table}
 
-圖示與表格採用一致的編號與標題樣式，讀者可由內文的交互參照直接找到對應的圖表。
+Figure~\ref{fig2} 將識別圖示套用在系統的四種主題色，用來區分不同功能的介面。
 
-欄位較多的資料使用寬版圖表，占滿整個版面寬度；一般圖示則置中呈現，以維持閱讀的連貫性。
-
-Figure~\ref{fig2} 以四格子圖展示識別圖示在寬版版面中的排列方式；Table~\ref{tab2} 為寬版表格的版型，預留給後續的功能測試紀錄使用。
-
-% Example of a figure that spans the whole page width and with subfigures. The same concept works for tables, too.
 \begin{figure}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
 \centering
@@ -263,87 +281,61 @@ Figure~\ref{fig2} 以四格子圖展示識別圖示在寬版版面中的排列�
 \subfloat[\centering]{\logocard{cBlue}{3.0cm}}\hfill
 \subfloat[\centering]{\logocard{cNavy}{3.0cm}}
 \end{adjustwidth}
-\caption{This is a wide figure. Schemes follow the same formatting. If there are multiple panels, they should be listed as follows: (\textbf{a}) Description of what is contained in the first panel. (\textbf{b}) Description of what is contained in the second panel. (\textbf{c}) Description of what is contained in the third panel. (\textbf{d})~Description of what is contained in the fourth panel. Figures should be placed in the main text near the first time they are cited.\label{fig2}}
+\caption{識別圖示與四種主題色：(\textbf{a}) 淺灰，用於地點資訊；(\textbf{b}) 薄荷綠，用於無障礙模式；(\textbf{c}) 天藍，用於一般路線；(\textbf{d}) 深藍，用於導覽列與標題。\label{fig2}}
 \end{figure} 
 
-\begin{table}[H]
-\caption{This is a wide table. Tables should be placed in the main text near the first time they are~cited.\label{tab2}}
-	\begin{adjustwidth}{-\extralength}{0cm}
-		\themetable
-		\begin{tabularx}{\fulllength}{CCCC}
-			\toprule
-\thead \hd{Title 1}	& \hd{Title 2}	& \hd{Title 3}     & \hd{Title 4}\\
-			\midrule
-\multirow[m]{3}{*}{Entry 1 *}	& Data			& Data			& Data\\
-			  	                   & Data			& Data			& Data\\
-			             	      & Data			& Data			& Data\\
-                   \midrule
-\multirow[m]{3}{*}{Entry 2}    & Data			& Data			& Data\\
-			  	                  & Data			& Data			& Data\\
-			             	     & Data			& Data			& Data\\
-			\bottomrule
-		\end{tabularx}
-	\end{adjustwidth}
-\tablefooter{* Tables may have a footer.}
-\end{table}
+Figure~\ref{fig3} 為系統的三層式架構。使用者的查詢由展示層送到服務層，服務層再向資料層讀取地點與路段，計算完成後將路線傳回展示層。
 
-%\begin{listing}[H]
-%\caption{Title of the listing}
-%\rule{\columnwidth}{1pt}
-%\raggedright Text of the listing. In font size footnotesize, small, or normalsize. Preferred format: left aligned and single spaced. Preferred border format: top border line and bottom border line.
-%\rule{\columnwidth}{1pt}
-%\end{listing}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,
+  comp/.style={draw=cNavy, fill=white, rounded corners=1mm, minimum width=3.3cm, minimum height=0.8cm},
+  flow/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, draw=cNavy, line width=0.9pt}]
+\foreach \y/\c/\t/\a/\b/\d in {
+  0/cMint/展示層/地點搜尋/地圖顯示/路線指引,
+  -1.95/cBlue/服務層/名稱查詢/路徑規劃/路況管理,
+  -3.9/cSand/資料層/地點資料/路段資料/封閉紀錄}{
+  \fill[\c!70, rounded corners=1.5mm] (-7.1,\y-0.65) rectangle (7.1,\y+0.65);
+  \node[font=\bfseries, text=cNavy] at (-6.0,\y) {\t};
+  \node[comp] at (-2.9,\y) {\a};
+  \node[comp] at (1.1,\y) {\b};
+  \node[comp] at (5.1,\y) {\d};}
+\draw[flow] (1.1,-0.68) -- node[right, text=cGray] {查詢條件／路線結果} (1.1,-1.27);
+\draw[flow] (1.1,-2.63) -- node[right, text=cGray] {地點與路段資料} (1.1,-3.22);
+\end{tikzpicture}
+\caption{智慧校園導覽系統的三層式架構。\label{fig3}}
+\end{figure}
 
 \subsection{路徑規劃數學模型}
 
-每個路段都有一個開放狀態變數 $a$。當路段可以通行時，
+路段 $e$ 的成本同時考慮長度、坡度與階梯，定義為
 \begin{equation}
-a = 1,
+w(e) = d(e)\,\bigl(1+\alpha\, g(e)\bigr) + \beta\, s(e),
+\label{eq:cost}
 \end{equation}
-而路段因施工或活動封閉時則為 $a=0$。計算路線前，系統會先排除所有 $a=0$ 的路段。
+其中 $d(e)$ 為路段長度（公尺），$g(e)\ge 0$ 為坡度，$s(e)$ 在路段有階梯時為 1、否則為 0，$\alpha,\beta\ge 0$ 為權重。成本的單位可以理解為「等效公尺」：$\alpha=10$ 時，坡度 10\% 的路段成本是平路的兩倍；$\beta$ 則表示使用者願意為了避開一段階梯而多走的等效距離。本文在一般模式採用 $(\alpha,\beta)=(1,10)$，在無障礙模式採用 $(10,1000)$。
 
-一條路線的總成本等於沿途各路段成本的總和。以下式為例，等號左側的 $a$ 改為表示路線總成本，右側的 $b$ 至 $z$ 則依序表示 25 個路段的成本：
+路線 $P=(e_1,e_2,\dots,e_k)$ 的總成本為各路段成本的總和，系統回傳的是所有可行路線中總成本最低者：
 \begin{equation}
-a = b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + r + s + t + u + v + w + x + y + z
+W(P)=\sum_{i=1}^{k} w(e_i), \qquad \delta(v)=\min_{P:\,s\to v} W(P).
+\label{eq:total}
 \end{equation}
 
-單一路段 $e$ 的成本定義為 $w(e)=d(e)\,(1+\alpha g(e))+\beta s(e)$，其中 $d(e)$ 為路段長度，$g(e)\ge 0$ 為坡度，$s(e)$ 在路段有階梯時為 1、否則為 0，$\alpha,\beta\ge 0$ 為權重。一般模式採用較小的權重，無障礙模式則提高 $\alpha$ 與 $\beta$，使路線傾向避開陡坡與階梯。
+以正門（A）到體育館（F）為例，路線 A--B--D--F 在一般模式的成本為 $123.6+169.6+(115.5+10)=418.7$，是最低成本的路線。切換到無障礙模式後，同一條路線的成本升為 1577，而沒有階梯的 A--B--C--E--F 只有 685，因此系統會改為推薦後者。
 
-%% Example of a page in landscape format (with table and table footnote).
-%\startlandscape
-%\begin{table}[H] %% Table in wide page
-%\caption{This is a very wide table.\label{tab3}}
-%	\begin{tabularx}{\textwidth}{CCCC}
-%		\toprule
-%		\textbf{Title 1}	& \textbf{Title 2}	& \textbf{Title 3}	& \textbf{Title 4}\\
-%		\midrule
-%		Entry 1		& Data			& Data			& This cell has some longer content that runs over two lines.\\
-%		Entry 2		& Data			& Data			& Data\textsuperscript{1}\\
-%		\bottomrule
-%	\end{tabularx}
-%	\begin{adjustwidth}{+\extralength}{0cm}
-%     \tablefooter{\textsuperscript{1} This is a table footnote.}
-%	\end{adjustwidth}
-%\end{table}
-%\finishlandscape
-
-由於長度、坡度與權重皆不為負，所有路段成本也都不為負，因此可以保證路徑規劃的正確性：
-%% Example of a theorem:
+由於長度、坡度與權重皆不為負，所有路段成本也都不為負，可以保證演算法的正確性：
 \begin{Theorem}
 若圖 $G$ 中所有路段的成本皆為非負，則 Dijkstra 演算法從優先佇列取出節點 $v$ 時，其暫定成本 $D(v)$ 即為起點到 $v$ 的最低成本 $\delta(v)$。
 \end{Theorem}
-
-此定理說明系統回傳的路線確實是所選模式下成本最低的路線，證明如下：
-
-%% Example of a proof:
 \begin{proof}[Proof of Theorem 1]
 以反證法證明。假設 $v$ 是第一個取出時 $D(v)>\delta(v)$ 的節點。考慮起點到 $v$ 的一條最低成本路線，令 $y$ 為路線上第一個尚未取出的節點，$x$ 為其前一個節點。由於 $x$ 已正確取出，且路段 $(x,y)$ 已更新，可得 $D(y)=\delta(y)$。又因路段成本非負，$\delta(y)\le\delta(v)<D(v)$，故 $D(y)<D(v)$，演算法應先取出 $y$ 而非 $v$，產生矛盾。
 \end{proof}
-此結果也說明，調整 $\alpha$ 與 $\beta$ 只會改變路線偏好，不會影響演算法的正確性。
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+權重 $\beta$ 的大小也有明確的意義。假設兩地之間存在一條沒有階梯的路線，其成本為 $C$。任何包含階梯的路線成本至少為 $\beta$，因此只要 $\beta>C$，系統就一定不會選擇有階梯的路線。反之，若兩地之間只有階梯可走，系統仍會回傳該路線，並以階梯數提醒使用者，而不會誤報為無法到達。
+
 \subsection{程式碼範例}
-Listing~\ref{lst:pct} 以 Python 計算 Table~\ref{tab1} 的漲跌幅。
+
+資訊看板在顯示外部資料前，會先檢查數值是否一致。Listing~\ref{lst:pct} 由最新價與漲跌推算前一日收盤價，再計算漲跌幅；三筆結果分別為 $-4.74\%$、$+2.07\%$ 與 $+1.56\%$，與 Table~\ref{tab1} 相符。
 \begin{lstlisting}[language=Python, caption={計算漲跌幅}, label={lst:pct}]
 def change_pct(price, diff):
     prev = price - diff          # 前一日收盤價
@@ -354,20 +346,110 @@ for name, price, diff in data:
     print(f"{name}: {change_pct(price, diff):+.2f}%")
 \end{lstlisting}
 
+\subsection{路徑規劃實作}
+
+Listing~\ref{lst:route} 為路徑規劃的核心程式。函式 \texttt{cost} 對應式~(\ref{eq:cost})，函式 \texttt{shortest} 則以優先佇列實作 Dijkstra 演算法。程式不修改佇列中的舊項目，而是在取出時略過已完成的節點；封閉路段以集合 \texttt{closed} 傳入，因此同一份路網可以同時服務不同條件的查詢。
+
+\lstinputlisting[language=Python, firstline=6, lastline=35, firstnumber=1, caption={路徑規劃核心程式（節錄自 campus\_route.py）}, label={lst:route}]{campus_route.py}
+
+\subsection{示意路網測試結果}
+
+Figure~\ref{fig4} 為測試用的示意路網，並標示正門到體育館在兩種模式下的路線。Table~\ref{tab2} 列出三組查詢的結果。正門到教學大樓原本就沒有階梯，兩種模式的路線相同；另外兩組查詢在無障礙模式下會繞開階梯，長度分別增加 110 公尺。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small, x=1.05cm, y=0.95cm,
+  place/.style={circle, draw=cNavy, fill=white, line width=0.9pt, minimum size=7mm, inner sep=0pt, font=\small\bfseries, text=cNavy},
+  road/.style={draw=cGray!60, line width=1pt}, stair/.style={road, dashed},
+  len/.style={font=\scriptsize, text=cGray, fill=white, inner sep=1pt}]
+\coordinate (A) at (0,0); \coordinate (B) at (2.6,1.5); \coordinate (C) at (3.2,-1.2); \coordinate (D) at (6,1.1);
+\coordinate (E) at (6.4,-2.1); \coordinate (F) at (8.8,0); \coordinate (G) at (10.2,1.8); \coordinate (H) at (11.6,-1.5);
+\draw[cMint!90!cGreen, line width=5pt, line join=round] (A)--(B)--(C)--(E)--(F);
+\draw[cBlue!75!cNavy, line width=2.4pt, line join=round] (A)--(B)--(D)--(F);
+\foreach \u/\v/\l in {A/B/120, B/C/90, B/D/160, C/E/140, D/G/200, E/F/150, F/G/80, F/H/130, G/H/170}
+  \draw[road] (\u)-- node[len] {\l} (\v);
+\foreach \u/\v/\l in {A/C/180, C/D/70, D/F/110, E/H/210}
+  \draw[stair] (\u)-- node[len] {\l} (\v);
+\foreach \n/\t/\p in {A/正門/below, B/行政大樓/above, C/圖書館/below, D/教學大樓/above, E/工學館/below, F/體育館/below, G/活動中心/above, H/宿舍/below}
+  {\node[place] (n\n) at (\n) {\n}; \node[\p=1.2mm of n\n, font=\scriptsize] {\t};}
+\draw[cBlue!75!cNavy, line width=2.4pt] (0.2,-3.5)--(1.0,-3.5) node[right, text=black] {一般模式};
+\draw[cMint!90!cGreen, line width=5pt] (3.2,-3.5)--(4.0,-3.5) node[right, text=black] {無障礙模式};
+\draw[road] (6.5,-3.5)--(7.3,-3.5) node[right, text=black] {一般路段};
+\draw[stair] (9.5,-3.5)--(10.3,-3.5) node[right, text=black] {階梯路段};
+\end{tikzpicture}
+\caption{示意校園路網與正門（A）到體育館（F）的路線。數字為路段長度（公尺），皆為假設值。\label{fig4}}
+\end{figure}
+
+\begin{table}[H]
+\caption{示意路網的路線查詢結果。\label{tab2}}
+	\begin{adjustwidth}{-\extralength}{0cm}
+		\themetable
+		\begin{tabularx}{\fulllength}{CCCCCC}
+			\toprule
+\thead \hd{模式} & \hd{起訖點} & \hd{路線} & \hd{長度 (m)} & \hd{階梯路段} & \hd{成本}\\
+			\midrule
+\multirow[m]{3}{*}{一般} & A → D & A--B--D & 280 & 0 & 293.2\\
+ & A → F & A--B--D--F & 390 & 1 & 418.7\\
+ & C → H & C--D--F--H & 310 & 2 & 355.6\\
+			\midrule
+\multirow[m]{3}{*}{無障礙} & A → D & A--B--D & 280 & 0 & 412.0\\
+ & A → F & A--B--C--E--F & 500 & 0 & 685.0\\
+ & C → H & C--E--F--H & 420 & 0 & 668.0\\
+			\bottomrule
+		\end{tabularx}
+	\end{adjustwidth}
+\tablefooter{兩種模式的權重不同，成本只適合在同一模式內比較。}
+\end{table}
+
+將範圍擴大到全部 28 組起訖點，一般模式有 14 組路線包含階梯，無障礙模式則完全沒有。路線改變的也正是這 14 組。所有路線的平均長度由 232 公尺增加為 289 公尺，約增加 24\%。繞路的代價並不平均：工學館方向的 A--E 只增加 9.4\%，而圖書館到教學大樓（C--D）原本只要走 70 公尺的階梯，無障礙路線卻需要 250 公尺。這類路段最值得優先增設坡道或電梯。
+
+在正確性方面，程式測試了沒有封閉路段，以及 13 個路段分別封閉的情形，共 14 種路況。兩種模式與 28 組起訖點合計 784 次查詢，結果全部與暴力列舉的最低成本一致。封閉 B--C 路段後，正門到體育館的無障礙路線會改為 A--B--D--G--F，長度 560 公尺，仍不包含階梯，顯示封閉資訊能正確影響後續查詢。
+
+Table~\ref{tab3} 為效能測試結果。節點數增加到 10,000 時，查詢時間的中位數約為 11 毫秒，第 95 百分位數約為 24 毫秒。校園路網的節點數通常遠低於此規模，因此不需要額外的預先計算。
+
+\begin{table}[H]
+\caption{不同規模格狀路網的單次查詢時間（各 100 次，無障礙模式）。\label{tab3}}
+\themetable
+\begin{tabularx}{\textwidth}{CCCC}
+\toprule
+\thead \hd{節點數} & \hd{路段數} & \hd{中位數 (ms)} & \hd{第 95 百分位數 (ms)}\\
+\midrule
+100 & 180 & 0.10 & 0.18\\
+\rowcolor{cSand!50}
+1,024 & 1,984 & 1.02 & 2.05\\
+10,000 & 19,800 & 11.09 & 23.74\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section{Discussion}
+
+\subsection{設計取捨}
 
 以加權圖表示校園，優點是模型簡單，而且一般模式與無障礙模式可以共用同一份資料。相較於為每種使用者分別繪製路線圖，調整成本函數的做法更容易維護：當某條步道封閉時，只要更新該路段的開放狀態，所有模式的路線都會一併改變。
 
-此設計仍有幾項限制。首先，路線品質取決於地圖資料，坡度、階梯與側門的開放時間都需要定期更新。其次，衛星定位在建築物密集處與室內的誤差較大，可能無法準確判斷使用者的起點，因此系統保留手動選擇起點的方式。最後，成本函數中的權重反映的是設計者的假設，實際的數值仍須透過使用者測試調整。本文著重於系統設計，尚未進行正式的使用者評估。
+另一種做法是在無障礙模式中直接刪除所有階梯路段。這種做法能確保路線沒有階梯，但若目的地只有階梯可以到達，系統只能回報無法到達。本文以較大的 $\beta$ 取代刪除，在有替代路線時同樣會避開階梯，沒有替代路線時仍能提供資訊，讓使用者自行判斷或尋求協助。
 
-在程式實作方面，Listing~\ref{lst:pct} 示範以簡短的函式處理表格資料，其計算結果與 Table~\ref{tab1} 的漲跌幅一致。路徑計算同樣可以採用這種將資料與運算分離的寫法，以便單獨測試。
+關於演算法的選擇，由式~(\ref{eq:cost}) 可知 $w(e)\ge d(e)$，而路段長度又不小於兩端的直線距離，因此直線距離不會高估剩餘成本，可以直接作為 A* 的估計函數。若日後納入室內節點或串連多個校區，使查詢時間變長，只需加入節點座標即可改用 A*，成本模型不必更動。
+
+\subsection{研究限制}
+
+此設計仍有幾項限制。首先，測試使用的是示意路網，只能證明程式的計算正確，不能代表實際校園的繞路距離；實際導入前，仍須測量各路段的長度與坡度。其次，GNSS 定位在建築物密集處與室內的誤差較大，可能無法準確判斷使用者的起點，因此系統保留手動選擇起點的方式。第三，模型將路段視為雙向且坡度相同，尚未區分上坡與下坡，也未考慮坡道寬度與路面材質。
+
+此外，權重反映的是設計者的假設，不同使用者對坡度的承受程度也不同。本文尚未進行使用者評估，後續可用系統易用性量表（SUS）\citep{ref-sus} 評估操作感受，並記錄使用者是否採用建議的路線，作為調整權重的依據。
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusions}
 
-本文提出智慧校園導覽系統的設計，以加權圖描述校園環境，並以 Dijkstra 演算法計算路線。藉由可調整的成本函數，系統能以同一份地圖資料支援一般路線與無障礙路線；在路段成本非負的條件下，所得路線保證為成本最低的路線。
+本文提出智慧校園導覽系統的設計，以加權圖描述校園環境，並以可調整的成本函數同時支援一般路線與無障礙路線。在示意路網的測試中，784 次查詢的結果全部正確；無障礙模式的所有路線都避開了階梯，平均長度增加約 24\%。在 10,000 個節點的格狀路網中，單次查詢的中位數約為 11 毫秒，足以支援即時導覽。
 
-後續工作包括建立完整的校園地點與路段資料、進行使用者測試以調整成本權重，以及加入室內導覽、活動資訊與即時封路通知等功能，讓系統更貼近師生與訪客的日常需求。
+\needspace{5\baselineskip}
+後續工作分為三個方向：
+\begin{itemize}
+\item 資料：實地測量校園路段的長度、坡度與階梯位置，取代目前的假設值；
+\item 功能：完成查詢介面與路況管理，並加入室內導覽與封路通知；
+\item 評估：邀請新生、訪客與行動不便者試用，依回饋調整成本權重。
+\end{itemize}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Patents}
@@ -405,17 +487,15 @@ for name, price, diff in data:
 %}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\authorcontributions{For research articles with several authors, a short paragraph specifying their individual contributions must be provided. The following statements should be used ``Conceptualization, X.X. and Y.Y.; methodology, X.X.; software, X.X.; validation, X.X., Y.Y. and Z.Z.; formal analysis, X.X.; investigation, X.X.; resources, X.X.; data curation, X.X.; writing---original draft preparation, X.X.; writing---review and editing, X.X.; visualization, X.X.; supervision, X.X.; project administration, X.X.; funding acquisition, Y.Y. All authors have read and agreed to the published version of the manuscript.''. Please turn to the  \href{http://img.mdpi.org/data/contributor-role-instruction.pdf}{CRediT taxonomy} for the term explanation. Authorship must be limited to those who have contributed substantially to the work~reported.}
+% \authorcontributions{} % 選填，目前未使用
 
-\funding{Please add: ``This research received no external funding'' or ``This research was funded by NAME OF FUNDER, grant number XXX''. Check carefully that the details given are accurate and use the standard spelling of funding agency names at \url{https://search.crossref.org/funding}. Any errors may affect your future funding.}
+\funding{本研究未接受外部經費補助。}
 
-\institutionalreview{In this section, please add the Institutional Review Board Statement and approval number for studies involving humans or animals. You might choose to exclude this statement if the study did not require ethical approval. Please note that the Editorial Office might ask you for further information. Please add ``The study was conducted in accordance with the Declaration of Helsinki, and approved by the Institutional Review Board (or Ethics Committee) of NAME OF INSTITUTE (protocol code XXX and date of approval).” for studies involving humans OR ``The animal study protocol was approved by the Institutional Review Board (or Ethics Committee) of NAME OF INSTITUTE (protocol code XXX and date of approval).” for studies involving animals OR ``Ethical review and approval were waived for this study due to REASON (please provide a detailed justification).” OR ``Not applicable.” for studies not involving humans or animals.}
+\institutionalreview{不適用。本文僅進行系統設計與程式測試，未涉及人體或動物實驗。}
 
-\informedconsent{Any research article describing a study involving humans should contain this statement. Please add ``Informed consent was obtained from all subjects involved in the study.'' OR ``Patient consent was waived due to REASON (please provide a detailed justification).'' OR ``Not applicable'' for studies not involving humans. You might also choose to exclude this statement if the study did not involve humans.
+\informedconsent{不適用。}
 
-Written informed consent for publication must be obtained from participating patients who can be identified (including by the patients themselves). Please state ``Written informed consent has been obtained from the patient(s) to publish this paper.” if applicable.}
-
-\dataavailability{It is mandatory for the authors to include a “Data Availability Statement (DAS)” section in their manuscripts, except for the following article types: Book Review, Editorial, Obituary, Correction, Retraction, Expression of Concern. In this section, authors are required to provide details regarding where data supporting their reported results can be found, including links to publicly archived datasets analyzed or generated during the study. Where no new data were created or where data is unavailable due to privacy, legal, or ethical restrictions, a statement is still required. Suggested Data Availability Statements are available in section ``MDPI Research Data Policies” at \url{https://www.mdpi.com/ethics}.} 
+\dataavailability{示意路網、路徑規劃程式與測試程式 campus\_route.py 收錄於 \url{https://github.com/Roy499/1151-Latex} 的 final 資料夾。} 
 
 %\durcstatement{Current research is limited to the [please insert a specific academic field, e.g., XXX], which is beneficial [share benefits and/or primary use] and does not pose a threat to public health or national security. Authors acknowledge the dual-use potential of the research involving xxx and confirm that all necessary precautions have been taken to prevent potential misuse. As an ethical responsibility, authors strictly adhere to relevant national and international laws about DURC. Authors advocate for responsible deployment, ethical considerations, regulatory compliance, and transparent reporting to mitigate misuse risks and foster beneficial outcomes.}
 
@@ -428,9 +508,9 @@ Written informed consent for publication must be obtained from participating pat
 %% Only for journal Nursing Reports
 %\useofartificialintelligence{Please describe in detail any and all uses of artificial intelligence (AI) or AI-assisted tools used in the preparation of the manuscript. This may include, but is not limited to, language translation, language editing and grammar, or generating text. Alternatively, please state that “AI or AI-assisted tools were not used in drafting any aspect of this manuscript”.}
 
-\acknowledgments{In this section, you can acknowledge any support given that is not covered by the author contribution or funding sections. This may include administrative and technical support, or donations in kind (e.g., materials used for experiments). Where GenAI has been used for purposes such as generating text, data, or graphics, or for study design, data collection, analysis, or interpretation of data, please add ``During the preparation of this manuscript/study, the author(s) used [tool name, version information] for the purposes of [description of use]. The authors have reviewed and edited the output and take full responsibility for the content of this publication.”}
+% \acknowledgments{} % 選填，目前未使用
 
-\conflictsofinterest{Declare conflicts of interest or state ``The authors declare no conflicts of interest.” Authors must identify and declare any personal circumstances or interests that may be perceived as inappropriately influencing the representation or interpretation of reported research results. Any role of the funders in the design of the study; in the collection, analyses or interpretation of data; in the writing of the manuscript; or in the decision to publish the results must be declared in this section. If there is no role, please state ``The funders had no role in the design of the study; in the collection, analyses, or interpretation of data; in the writing of the manuscript; or in the decision to publish the~results”.} 
+\conflictsofinterest{作者聲明沒有利益衝突。} 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Optional
@@ -439,14 +519,14 @@ Written informed consent for publication must be obtained from participating pat
 %\entrylink{The Link to this entry published on the encyclopedia platform.}
 
 \abbreviations{Abbreviations}{%
-The following abbreviations are used in this manuscript:\\
+本文使用的縮寫如下：\\
 
 \noindent 
 \begin{tabular}{@{}ll}
-MDPI & Multidisciplinary Digital Publishing Institute\\
-DOAJ & Directory of open access journals\\
-TLA   & Three-letter acronym\\
-LD      & Linear dichroism
+API & Application Programming Interface（應用程式介面）\\
+GNSS & Global Navigation Satellite System（全球導航衛星系統）\\
+SUS & System Usability Scale（系統易用性量表）\\
+WCAG & Web Content Accessibility Guidelines（網頁內容無障礙指引）
 \end{tabular}
 }
 
@@ -457,25 +537,72 @@ LD      & Linear dichroism
 \section[\appendixname~\thesection]{}
 \subsection[\appendixname~\thesubsection]{}
 
-本附錄補充地圖資料的欄位設計。地點資料包含編號、名稱、類別、所屬建築與座標；路段資料包含起點編號、終點編號、長度、坡度、是否有階梯與開放狀態。Table~\ref{tab5} 為附錄表格的版型，可供後續填入實際資料。
+本附錄補充地圖資料的欄位設計與測試用的示意路網。Table~\ref{tab5} 為地點與路段兩種資料的欄位，Table~\ref{tab6} 為 Figure~\ref{fig4} 的完整路段資料。
 
 \begin{table}[H] 
-\caption{This is a table.\label{tab5}}
+\caption{地圖資料的欄位設計。\label{tab5}}
 %\newcolumntype{C}{>{\centering\arraybackslash}X}
 \themetable
 \begin{tabularx}{\textwidth}{CCC}
 \toprule
-\thead \hd{Title 1}	& \hd{Title 2}	& \hd{Title 3}\\
+\thead \hd{欄位}	& \hd{型別}	& \hd{說明}\\
 \midrule
-Entry 1		& Data			& Data\\
-Entry 2		& Data			& Data\\
+place\_id & 整數 & 地點編號，主鍵\\
+name & 字串 & 地點名稱，供搜尋使用\\
+category & 列舉 & 教室、處室、設施或路口\\
+building / floor & 字串 / 整數 & 所屬建築與樓層\\
+lat / lon & 浮點數 & 地點座標\\
+\midrule
+from\_id / to\_id & 整數 & 路段兩端的地點編號\\
+length\_m & 浮點數 & 路段長度（公尺）\\
+slope & 浮點數 & 坡度，0.10 表示 10\%\\
+has\_stairs & 布林 & 是否有階梯\\
+is\_open & 布林 & 目前是否開放\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\caption{示意路網的路段資料（假設值，非實際測量）。\label{tab6}}
+\themetable
+\begin{tabularx}{\textwidth}{CCCCCCCC}
+\toprule
+\thead \hd{路段} & \hd{長度} & \hd{坡度} & \hd{階梯} & \hd{路段} & \hd{長度} & \hd{坡度} & \hd{階梯}\\
+\midrule
+A--B & 120 & 0.03 & 無 & D--G & 200 & 0.03 & 無\\
+\rowcolor{cSand!50}
+A--C & 180 & 0.10 & 有 & E--F & 150 & 0.05 & 無\\
+B--C & 90 & 0.02 & 無 & E--H & 210 & 0.08 & 有\\
+\rowcolor{cSand!50}
+B--D & 160 & 0.06 & 無 & F--G & 80 & 0.02 & 無\\
+C--D & 70 & 0.12 & 有 & F--H & 130 & 0.09 & 無\\
+\rowcolor{cSand!50}
+C--E & 140 & 0.04 & 無 & G--H & 170 & 0.03 & 無\\
+D--F & 110 & 0.05 & 有 &  & & & \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section[\appendixname~\thesection]{}
 
-本附錄列出後續測試的規劃項目，包括地點查詢是否能對應正確位置、一般模式與無障礙模式是否回傳符合條件的路線，以及路段封閉後是否能重新規劃路線。
+Table~\ref{tab7} 整理測試項目與目前狀態，與介面及使用者相關的項目待系統實作後進行。
+
+\begin{table}[H]
+\caption{測試項目與狀態。\label{tab7}}
+\themetable
+\begin{tabularx}{\textwidth}{CCC}
+\toprule
+\thead \hd{測試項目} & \hd{驗證方式} & \hd{狀態}\\
+\midrule
+最低成本路線 & 與暴力列舉結果比對 & 通過（784 / 784）\\
+無障礙模式避開階梯 & 檢查 28 組路線的階梯數 & 通過（28 / 28）\\
+路段封閉後改道 & 逐一封閉 13 個路段 & 通過\\
+查詢時間 & 格狀路網各查詢 100 次 & 已量測\\
+地點名稱查詢 & 以別名與部分名稱查詢 & 待進行\\
+使用者評估 & SUS 問卷與路線採用率 & 待進行\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \begin{adjustwidth}{-\extralength}{0cm}
@@ -498,27 +625,22 @@ Entry 2		& Data			& Data\\
 
 % ACS format
 \begin{thebibliography}{999}
-% Reference 1
-\bibitem{ref-journal}
-Author~1, T. The title of the cited article. {\em Journal Abbreviation} {\bf 2008}, {\em 10}, 142--149.
-% Reference 2
-\bibitem{ref-book1}
-Author~2, L. The title of the cited contribution. In {\em The Book Title}; Editor 1, F., Editor 2, A., Eds.; Publisher: Publisher Location, Country, 2007; pp. 32--58.
-% Reference 3
-\bibitem{ref-book2}
-Author 1, A.; Author 2, B. \textit{Book Title}, 3rd ed.; Publisher: Publisher Location, Country, 2008; pp. 154--196.
-% Reference 4
-\bibitem{ref-unpublish}
-Author 1, A.B.; Author 2, C. Title of Unpublished Work. \textit{Abbreviated Journal Name} year, \textit{phrase indicating stage of publication (submitted; accepted; in press)}.
-% Reference 5
-\bibitem{ref-url}
-Title of Site. Available online: URL (accessed on Day Month Year).
-% Reference 6
-\bibitem{ref-proceeding}
-Author 1, A.B.; Author 2, C.D.; Author 3, E.F. Title of presentation. In Proceedings of the Name of the Conference, Location of Conference, Country, Date of Conference (Day Month Year); Abstract Number (optional), Pagination (optional).
-% Reference 7
-\bibitem{ref-thesis}
-Author 1, A.B. Title of Thesis. Level of Thesis, Degree-Granting University, Location of University, Date of Completion.
+\bibitem{ref-osm}
+Haklay, M.; Weber, P. OpenStreetMap: User-Generated Street Maps. {\em IEEE Pervasive Comput.} {\bf 2008}, {\em 7}, 12--18. \url{https://doi.org/10.1109/MPRV.2008.80}.
+\bibitem{ref-wcag}
+W3C. Web Content Accessibility Guidelines (WCAG) 2.2. Available online: \url{https://www.w3.org/TR/WCAG22/} (accessed on 18 December 2026).
+\bibitem{ref-dijkstra}
+Dijkstra, E.W. A Note on Two Problems in Connexion with Graphs. {\em Numer. Math.} {\bf 1959}, {\em 1}, 269--271. \url{https://doi.org/10.1007/BF01386390}.
+\bibitem{ref-cormen}
+Cormen, T.H.; Leiserson, C.E.; Rivest, R.L.; Stein, C. \textit{Introduction to Algorithms}, 4th ed.; MIT Press: Cambridge, MA, USA, 2022.
+\bibitem{ref-astar}
+Hart, P.E.; Nilsson, N.J.; Raphael, B. A Formal Basis for the Heuristic Determination of Minimum Cost Paths. {\em IEEE Trans. Syst. Sci. Cybern.} {\bf 1968}, {\em 4}, 100--107. \url{https://doi.org/10.1109/TSSC.1968.300136}.
+\bibitem{ref-fib}
+Fredman, M.L.; Tarjan, R.E. Fibonacci Heaps and Their Uses in Improved Network Optimization Algorithms. {\em J. ACM} {\bf 1987}, {\em 34}, 596--615. \url{https://doi.org/10.1145/28869.28874}.
+\bibitem{ref-heapq}
+Python Software Foundation. heapq---Heap Queue Algorithm. Available online: \url{https://docs.python.org/3/library/heapq.html} (accessed on 18 December 2026).
+\bibitem{ref-sus}
+Brooke, J. SUS: A ``Quick and Dirty'' Usability Scale. In \textit{Usability Evaluation in Industry}; Jordan, P.W., Thomas, B., Weerdmeester, B.A., McClelland, I.L., Eds.; Taylor \& Francis: London, UK, 1996; pp. 189--194.
 \end{thebibliography}
 
 % If authors have biography, please use the format below
