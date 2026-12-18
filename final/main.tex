@@ -104,10 +104,10 @@
 %\conference{} % An extended version of a conference paper
 
 % Abstract (Do not insert blank lines, i.e. \\) 
-\abstract{A single paragraph of about 200 words maximum. For research articles, abstracts should give a pertinent overview of the work. We strongly encourage authors to use the following style of structured abstracts, but without headings: (1) Background: Place the question addressed in a broad context and highlight the purpose of the study. (2) Methods: Briefly describe the main methods or treatments applied. (3) Results: Summarize the article’s main findings. (4) Conclusions: Indicate the main conclusions or interpretations. The abstract should be an objective representation of the article and it must not contain results that are not presented and substantiated in the main text and should not exaggerate the main~conclusions.}
+\abstract{大學校園的建築分散、處室眾多，新生與訪客常難以依靠靜態地圖找到目的地。本文提出「智慧校園導覽系統」的設計，目標是讓使用者以地點名稱查詢，並取得合適的步行路線。方法上，系統將校園抽象為加權圖，以節點表示建築入口與路口、以邊表示可通行的路段，再以 Dijkstra 演算法計算成本最低的路線；路段成本可依距離、坡度與階梯調整，以支援無障礙路線。本文說明系統的功能規劃、分層架構、路徑規劃模型與其正確性證明，並討論資料維護與定位誤差等限制。此設計將地圖資料、路徑計算與使用者介面分離，便於後續擴充室內導覽與即時路況等功能。}
 
 % Keywords
-\keyword{keyword 1; keyword 2; keyword 3 (List three to ten pertinent keywords specific to the article; yet reasonably common within the subject discipline.)} 
+\keyword{智慧校園; 校園導覽; 路徑規劃; Dijkstra 演算法; 加權圖; 無障礙路線}
 
 % The fields PACS, MSC, and JEL may be left empty or commented out if not applicable
 %\PACS{J0101}
@@ -168,60 +168,64 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \tableofcontents
 \setcounter{section}{-1}
-\section{How to Use this Template}
+\section{文件概述}
 
-The template details the sections that can be used in a manuscript. Note that the order and names of article sections may differ from the requirements of the journal (e.g., the positioning of the Materials and Methods section). Please check the instructions on the authors' page of the journal to verify the correct order and names. 
+本文介紹智慧校園導覽系統的設計。第 1 節說明研究背景與目的，第 2 節說明系統架構與方法，第 3 節呈現功能規劃、圖表、數學模型與程式碼，第 4 節討論設計上的取捨與限制，第 5 節總結全文並提出後續工作。
 
-Remove this paragraph and start section numbering with 1. For any questions, please contact the Editorial Office of the journal or \href{mailto:support@mdpi.com}{support@mdpi.com}. For LaTeX-related questions please contact \href{mailto:latex@mdpi.com}{latex@mdpi.com}.%\endnote{This is an endnote.} % To use endnotes, please un-comment \printendnotes below (before References). Only journal Laws uses \footnote.
+本文以 MDPI 期刊模板排版，並以 xelatex 編譯。文末的參考文獻為模板的格式示例，用來示範各類文獻的引用方式，包括期刊論文 \citep{ref-journal}、書籍 \citep{ref-book1,ref-book2}，以及未出版著作、網站、研討會論文與學位論文 \citep{ref-unpublish,ref-url,ref-proceeding,ref-thesis}。
 
 % The order of the section titles is different for some journals. Please refer to the "Instructions for Authors” on the journal homepage.
 
 \section{Introduction}
 
-The introduction should briefly place the study in a broad context and highlight why it is important. It should define the purpose of the work and its significance. The current state of the research field should be reviewed carefully and key publications cited. Please highlight controversial and diverging hypotheses when necessary. Finally, briefly mention the main aim of the work and highlight the principal conclusions. As far as possible, please keep the introduction comprehensible to scientists outside your particular field of research. Citing a journal paper \citep{ref-journal}.  Now citing a book reference \citep{ref-book1,ref-book2} or other reference types \citep{ref-unpublish,ref-url,ref-proceeding,ref-thesis}. For the following MDPI journals, author-date citation would be recommended: Administrative Sciences, AI in Education, Arts, Behavioral Sciences, Businesses, Catalogs, Commodities, Digital Economy, Econometrics, Economies, Education Sciences, European Journal of Investigation in Health, Psychology and Education, Family Sciences, Future Collections, Libraries, Archives, and Museums, Games, Genealogy, Governance \& Policy, Histories, Humanities, Humans, International Journal of Cognitive Sciences, International Journal of Financial Studies, Investment, Journal of Intelligence, Journal of Innovation, Journalism and Media, Journal of Risk and Financial Management, Journal of Strategic and Applied Marketing, Languages, Laws, Literature, Operations Management, Peace Studies, Project Management Horizons, Psychology International, Publications, Religions, Risks, Sustainable Banking and Finance, Trends in Science Education, Social Sciences, Tourism and Hospitality, Xmanagement, Youth. 
+大學校園通常由數十棟建築組成，教室、行政處室與公共設施分散各處。對新生、訪客與參加活動的校外人士而言，僅憑平面地圖或路標，往往難以判斷目的地位於哪一棟建築，以及該走哪一條路。一般的商用地圖雖能提供道路導航，但校園內的步道、階梯、建築側門與處室位置，不一定有完整的資料。
+
+校園導覽也有其特殊需求。淡江大學淡水校園位於山坡上，最短的路線可能包含階梯或陡坡，對行動不便者或攜帶重物的使用者並不合適。因此，導覽系統除了計算距離，也應考慮路段的可及性，並允許使用者依自身需求選擇路線。
+
+本文的目的是設計一套智慧校園導覽系統，讓使用者能以名稱查詢地點，並取得符合需求的步行路線。本文的重點有三項：第一，以加權圖描述校園的地點與路段；第二，以可調整的成本函數同時支援一般路線與無障礙路線；第三，以分層架構分離資料、計算與介面，降低日後維護與擴充的成本。
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Materials and Methods}
 
-The Materials and Methods should be described with sufficient detail to allow others to replicate and build on the published results. Please note that the publication of your manuscript implies that you must make all materials, data, computer code, and protocols associated with the publication available to readers. Please disclose at the submission stage any restrictions on the availability of materials or information. New methods and protocols should be described in detail while well-established methods can be briefly described and appropriately cited.
+系統採用三層式架構。展示層提供地點搜尋、地圖顯示與路線指引；服務層負責處理查詢、計算路線並回傳結果；資料層則儲存地點、路段與處室資訊。各層之間以固定的介面溝通，因此更換地圖元件或資料庫時，不需要改寫路徑計算的程式。
 
-Research manuscripts reporting large datasets that are deposited in a publicly available database should specify where the data have been deposited and provide the relevant accession numbers. If the accession numbers have not yet been obtained at the time of submission, please state that they will be provided during review. They must be provided prior to publication.
+校園地圖以加權圖 $G=(V,E)$ 表示。節點集合 $V$ 包含建築入口、路口與主要設施，邊集合 $E$ 包含可步行的路段。每個路段記錄長度、坡度、是否有階梯，以及目前是否開放。路徑規劃採用 Dijkstra 演算法，並以二元堆積實作優先佇列，時間複雜度為 $O((|V|+|E|)\log|V|)$。校園地圖的節點數遠少於城市路網，此複雜度足以應付即時查詢。
 
-Interventionary studies involving animals or humans, and other studies that require ethical approval, must list the authority that provided approval and the corresponding ethical approval code.
+查詢流程分為四個步驟：系統先將使用者輸入的名稱對應到地點節點；接著依使用者選擇的模式決定各路段的成本；再由服務層計算成本最低的路線；最後由展示層在地圖上標示路線並列出轉向說明。若名稱對應到多個地點，系統會列出候選項目供使用者選擇。
 
-In this section, where applicable, authors are required to disclose details of how generative artificial intelligence (GenAI) has been used in this paper (e.g., to generate text, data, or graphics, or to assist in study design, data collection, analysis, or interpretation). The use of GenAI for superficial text editing (e.g., grammar, spelling, punctuation, and formatting) does not need to be declared.
+本文的內文初稿使用生成式人工智慧工具（Claude）協助撰寫。系統設計以下列原則為依歸：
 
 \begin{quote}
-This is an example of a quote.
+導覽系統應提供適合使用者的路線，而不只是距離最短的路線。
 \end{quote}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Results}
 
-This section may be divided by subheadings. It should provide a concise and precise description of the experimental results, their interpretation, and the experimental conclusions that can be drawn.
+本節依序說明系統的功能規劃、圖表、路徑規劃的數學模型，以及程式碼範例。
 
-\subsection{Subsection}
-\subsubsection{Subsubsection}
+\subsection{系統功能規劃}
+\subsubsection{主要功能與操作流程}
 
-Bulleted lists look like this:
+系統規劃的主要功能如下：
 \begin{itemize}
-\item	First bullet;
-\item	Second bullet;
-\item	Third bullet.
+\item	地點查詢：以建築、教室或處室名稱搜尋，並顯示所在位置；
+\item	路線規劃：計算兩地之間成本最低的步行路線；
+\item	無障礙模式：避開階梯與陡坡，提供較易通行的路線。
 \end{itemize}
 
-Numbered lists can be added as follows:
+使用者的操作流程如下：
 \begin{enumerate}
-\item	First item; 
-\item	Second item;
-\item	Third item.
+\item	輸入或在地圖上點選起點與目的地；
+\item	選擇一般模式或無障礙模式；
+\item	檢視路線與轉向說明，並依指引前往目的地。
 \end{enumerate}
 
-The text continues here.
+三項功能共用同一份地圖資料，只在成本函數上有所差異，因此新增導覽模式時不必重新建立地圖。
 
-\subsection{Figures, Tables and Schemes}
+\subsection{圖表說明}
 
-All figures and tables should be cited in the main text as Figure~\ref{fig1}, Table~\ref{tab1}, etc.
+Figure~\ref{fig1} 為淡江大學校徽，作為系統的識別圖示。Table~\ref{tab1} 列出市場焦點資料，包含時間、名稱、最新價、漲跌與漲跌幅，作為資訊看板以表格呈現外部資料的範例。
 
 \begin{figure}[H]
 \includegraphics[width=8.0 cm]{tku-logo}
@@ -243,7 +247,11 @@ All figures and tables should be cited in the main text as Figure~\ref{fig1}, Ta
 \end{tabularx}
 \end{table}
 
-The text continues here (Figure~\ref{fig2} and Table~\ref{tab2}).
+圖示與表格採用一致的編號與標題樣式，讀者可由內文的交互參照直接找到對應的圖表。
+
+寬版圖表會延伸至左側邊界，適合呈現欄位較多的資料；一般圖表則與內文同寬，以維持閱讀的連貫性。
+
+Figure~\ref{fig2} 以四格子圖展示識別圖示在寬版版面中的排列方式；Table~\ref{tab2} 為寬版表格的版型，預留給後續的功能測試紀錄使用。
 
 % Example of a figure that spans the whole page width and with subfigures. The same concept works for tables, too.
 \begin{figure}[H]
@@ -286,26 +294,22 @@ The text continues here (Figure~\ref{fig2} and Table~\ref{tab2}).
 %\rule{\columnwidth}{1pt}
 %\end{listing}
 
-Text.
+\subsection{路徑規劃數學模型}
 
-Text.
-
-\subsection{Formatting of Mathematical Components}
-
-This is example 1 of an equation:
+每個路段都有一個開放狀態變數 $a$。當路段可以通行時，
 \begin{equation}
 a = 1,
 \end{equation}
-the text following an equation need not be a new paragraph if it continues a sentence. Please punctuate equations as regular text.
+而路段因施工或活動封閉時則為 $a=0$。計算路線前，系統會先排除所有 $a=0$ 的路段。
 
-This is example 2 of an equation:
+一條路線的總成本等於沿途各路段成本的總和。以下式為例，等號左側的 $a$ 改為表示路線總成本，右側的 $b$ 至 $z$ 則依序表示 25 個路段的成本：
 \begin{adjustwidth}{-\extralength}{0cm}
 \begin{equation}
 a = b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + r + s + t + u + v + w + x + y + z
 \end{equation}
 \end{adjustwidth}
 
-If the text following an equation starts a new sentence, it should be a new paragraph. Please punctuate equations as regular text.
+單一路段 $e$ 的成本定義為 $w(e)=d(e)\,(1+\alpha g(e))+\beta s(e)$，其中 $d(e)$ 為路段長度，$g(e)\ge 0$ 為坡度，$s(e)$ 在路段有階梯時為 1、否則為 0，$\alpha,\beta\ge 0$ 為權重。一般模式採用較小的權重，無障礙模式則提高 $\alpha$ 與 $\beta$，使路線傾向避開陡坡與階梯。
 
 %% Example of a page in landscape format (with table and table footnote).
 %\startlandscape
@@ -325,19 +329,19 @@ If the text following an equation starts a new sentence, it should be a new para
 %\end{table}
 %\finishlandscape
 
-Theorem-type environments (including propositions, lemmas, corollaries, etc.) can be formatted as follows:
+由於長度、坡度與權重皆不為負，所有路段成本也都不為負，因此可以保證路徑規劃的正確性：
 %% Example of a theorem:
 \begin{Theorem}
-Example text of a theorem. Theorems, propositions, lemmas, etc., should be numbered sequentially (i.e., Proposition 2 follows Theorem 1). Examples or Remarks use the same formatting, but should be numbered separately, so a document may contain Theorem 1, Remark 1 and Example~1.
+若圖 $G$ 中所有路段的成本皆為非負，則 Dijkstra 演算法從優先佇列取出節點 $v$ 時，其暫定成本 $D(v)$ 即為起點到 $v$ 的最低成本 $\delta(v)$。
 \end{Theorem}
 
-The text continues here. Proofs must be formatted as follows:
+此定理說明系統回傳的路線確實是所選模式下成本最低的路線，證明如下：
 
 %% Example of a proof:
 \begin{proof}[Proof of Theorem 1]
-Text of the proof. Note that the phrase ``of Theorem 1'' is optional if it is clear which theorem is being referred to.
+以反證法證明。假設 $v$ 是第一個取出時 $D(v)>\delta(v)$ 的節點。考慮起點到 $v$ 的一條最低成本路線，令 $y$ 為路線上第一個尚未取出的節點，$x$ 為其前一個節點。由於 $x$ 已正確取出，且路段 $(x,y)$ 已更新，可得 $D(y)=\delta(y)$。又因路段成本非負，$\delta(y)\le\delta(v)<D(v)$，故 $D(y)<D(v)$，演算法應先取出 $y$ 而非 $v$，產生矛盾。
 \end{proof}
-The text continues here.
+此結果也說明，調整 $\alpha$ 與 $\beta$ 只會改變路線偏好，不會影響演算法的正確性。
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{程式碼範例}
@@ -354,17 +358,23 @@ for name, price, diff in data:
 
 \section{Discussion}
 
-Authors should discuss the results and how they can be interpreted from the perspective of previous studies and of the working hypotheses. The findings and their implications should be discussed in the broadest context possible. Future research directions may also be highlighted.
+以加權圖表示校園，優點是模型簡單，而且一般模式與無障礙模式可以共用同一份資料。相較於為每種使用者分別繪製路線圖，調整成本函數的做法更容易維護：當某條步道封閉時，只要更新該路段的開放狀態，所有模式的路線都會一併改變。
+
+此設計仍有幾項限制。首先，路線品質取決於地圖資料，坡度、階梯與側門的開放時間都需要定期更新。其次，衛星定位在建築物密集處與室內的誤差較大，可能無法準確判斷使用者的起點，因此系統保留手動選擇起點的方式。最後，成本函數中的權重反映的是設計者的假設，實際的數值仍須透過使用者測試調整。本文著重於系統設計，尚未進行正式的使用者評估。
+
+在程式實作方面，Listing~\ref{lst:pct} 示範以簡短的函式處理表格資料，其計算結果與 Table~\ref{tab1} 的漲跌幅一致。路徑計算同樣可以採用這種將資料與運算分離的寫法，以便單獨測試。
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusions}
 
-This section is not mandatory but can be added to the manuscript if the discussion is unusually long or complex.
+本文提出智慧校園導覽系統的設計，以加權圖描述校園環境，並以 Dijkstra 演算法計算路線。藉由可調整的成本函數，系統能以同一份地圖資料支援一般路線與無障礙路線；在路段成本非負的條件下，所得路線保證為成本最低的路線。
+
+後續工作包括建立完整的校園地點與路段資料、進行使用者測試以調整成本權重，以及加入室內導覽、活動資訊與即時封路通知等功能，讓系統更貼近師生與訪客的日常需求。
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Patents}
 
-This section is not mandatory but may be added if there are patents resulting from the work reported in this manuscript.
+本文所述的設計目前沒有相關專利。
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \vspace{6pt} 
@@ -449,7 +459,7 @@ LD      & Linear dichroism
 \section[\appendixname~\thesection]{}
 \subsection[\appendixname~\thesubsection]{}
 
-The appendix is an optional section that can contain details and data supplemental to the main text---for example, explanations of experimental details that would disrupt the flow of the main text but nonetheless remain crucial to understanding and reproducing the research shown; figures of replicates for experiments of which representative data are shown in the main text can be added here if brief, or as Supplementary Materials. Mathematical proofs of results not central to the paper can be added as an appendix.
+本附錄補充地圖資料的欄位設計。地點資料包含編號、名稱、類別、所屬建築與座標；路段資料包含起點編號、終點編號、長度、坡度、是否有階梯與開放狀態。Table~\ref{tab5} 為附錄表格的版型，可供後續填入實際資料。
 
 \begin{table}[H] 
 \caption{This is a table.\label{tab5}}
@@ -466,7 +476,7 @@ Entry 2		& Data			& Data\\
 
 \section[\appendixname~\thesection]{}
 
-All appendix sections must be cited in the main text. In the appendices, figures, tables, etc., should be labeled starting with “A”, e.g., Figure A1, Figure A2, etc.
+本附錄列出後續測試的規劃項目，包括地點查詢是否能對應正確位置、一般模式與無障礙模式是否回傳符合條件的路線，以及路段封閉後是否能重新規劃路線。
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \begin{adjustwidth}{-\extralength}{0cm}
