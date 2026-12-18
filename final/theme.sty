@@ -1,0 +1,147 @@
+% theme.sty - 版面主題（配色：淺灰、薄荷綠、天藍、深藍）
+% 只調整外觀，不修改 Definitions/mdpi.cls
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{theme}[2026/12/18 Campus guide theme]
+
+%---- 配色 ----
+\definecolor{cSand}{HTML}{E7E5E1}
+\definecolor{cMint}{HTML}{C6E8CD}
+\definecolor{cBlue}{HTML}{A6D2E5}
+\definecolor{cNavy}{HTML}{41508F}
+\definecolor{cGreen}{HTML}{2F7A4B}   % 薄荷綠的深色版，供程式碼字串使用
+\definecolor{cGray}{HTML}{6A6C75}
+\colorlet{bluecite}{cNavy}           % 連結與引用的顏色
+
+%---- 字型 ----
+\setmainfont{Segoe UI}
+\setmonofont{Consolas}[Scale=0.95]
+\setCJKmonofont{Microsoft JhengHei}
+
+\RequirePackage[most]{tcolorbox}
+
+%---- 每頁左緣的四色色條；首頁加標題色塊 ----
+\newlength{\themeband}\setlength{\themeband}{5mm}
+\newlength{\themehero}\setlength{\themehero}{6.5cm}
+\AddToHook{shipout/background}{%
+  \put(0,0){\begin{tikzpicture}[overlay]
+    \fill[cSand] (0,0) rectangle (\themeband,-0.45\paperheight);
+    \fill[cMint] (0,-0.45\paperheight) rectangle (\themeband,-0.75\paperheight);
+    \fill[cBlue] (0,-0.75\paperheight) rectangle (\themeband,-0.90\paperheight);
+    \fill[cNavy] (0,-0.90\paperheight) rectangle (\themeband,-\paperheight);
+    \ifnum\value{page}=1
+      \fill[cSand] (0,0) rectangle (\paperwidth,-\themehero);
+      \fill[cNavy] (0,-\themehero) rectangle (0.55\paperwidth,-\themehero-1.4mm);
+      \fill[cBlue] (0.55\paperwidth,-\themehero) rectangle (0.82\paperwidth,-\themehero-1.4mm);
+      \fill[cMint] (0.82\paperwidth,-\themehero) rectangle (\paperwidth,-\themehero-1.4mm);
+    \fi
+  \end{tikzpicture}}}
+
+%---- 首頁標題 ----
+\patchcmd{\@maketitle}{\fontsize{18}{18}\selectfont\hyphenpenalty}%
+  {\fontsize{26}{30}\selectfont\color{cNavy}\hyphenpenalty}{}{\PackageWarning{theme}{title patch failed}}
+\patchcmd{\@maketitle}{\rule{\fulllength}{0.4pt}}%
+  {{\color{cNavy}\rule{\fulllength}{0.6pt}}}{}{\PackageWarning{theme}{rule patch failed}}
+
+%---- 摘要與關鍵字 ----
+\renewcommand{\abstractkeywords}{%
+  \begin{tcolorbox}[enhanced, colback=cMint!38, colframe=cMint!38, boxrule=0pt, arc=1.5mm,
+      left=4mm, right=4mm, top=3mm, bottom=3mm, before skip=2pt, after skip=14pt]
+    \setstretch{1.2}%
+    {\color{cNavy}\bfseries\fontsize{12}{15}\selectfont Abstract}\par\vspace{3pt}
+    \noindent\@abstract\par\vspace{6pt}
+    \noindent{\color{cNavy}\bfseries Keywords}\hspace{0.8em}\@keyword
+  \end{tcolorbox}%
+  \normalsize}
+
+%---- 目錄 ----
+\renewcommand{\cfttoctitlefont}{\color{cNavy}\bfseries\fontsize{14}{17}\selectfont}
+\setlength{\cftaftertoctitleskip}{5pt}
+\setlength{\cftbeforesecskip}{4pt}
+\setlength{\cftbeforesubsecskip}{1pt}
+\renewcommand{\cftdot}{\textcolor{cBlue}{.}}
+
+%---- 章節標題 ----
+\RequirePackage{needspace}
+\AddToHook{cmd/section/before}{\needspace{3cm}}   % 標題不落單在頁尾
+\newcommand{\theme@secrule}{\nobreak\vspace{3pt}{\color{cBlue}\titlerule[1.2pt]}}
+\newcommand{\theme@secnum}{\tcbox[on line, colback=cNavy, colframe=cNavy, boxrule=0pt, arc=1mm,
+  left=2mm, right=2mm, top=0.9mm, bottom=0.9mm, boxsep=0pt]{\color{white}\thesection}}
+\titleformat{\section}[block]{\raggedright\bfseries\fontsize{14}{17}\selectfont\color{cNavy}}
+  {\theme@secnum}{0.6em}{}[\theme@secrule]
+\titlespacing{\section}{0pt}{18pt}{8pt}
+\titleformat{\subsection}[block]{\raggedright\bfseries\fontsize{11.5}{14}\selectfont\color{cNavy}}
+  {\thesubsection}{0.6em}{}
+\titlespacing{\subsection}{0pt}{13pt}{4pt}
+\titleformat{\subsubsection}[block]{\raggedright\bfseries\fontsize{10}{13}\selectfont\color{cGray}}
+  {\thesubsubsection}{0.6em}{}
+\titlespacing{\subsubsection}{0pt}{8pt}{3pt}
+\apptocmd{\appendix}{%
+  \titleformat{\section}[block]{\raggedright\bfseries\fontsize{14}{17}\selectfont\color{cNavy}}
+    {\appendixname~\thesection}{0pt}{\mdpi@appendix@printtitle}[\theme@secrule]%
+  \titlespacing{\section}{0pt}{18pt}{8pt}%
+  \titleformat{\subsection}[block]{\raggedright\bfseries\fontsize{11.5}{14}\selectfont\color{cNavy}}
+    {\appendixname~\thesubsection}{0pt}{\mdpi@appendix@printtitle}%
+}{}{\PackageWarning{theme}{appendix patch failed}}
+\patchcmd{\thebibliography}{\fontsize{12}{12}\selectfont\bfseries}%
+  {\fontsize{14}{17}\selectfont\bfseries\color{cNavy}}{}{\PackageWarning{theme}{bib patch failed}}
+\patchcmd{\thebibliography}{{} {0pt} {}}{{} {0pt} {}[\theme@secrule]}{}{\PackageWarning{theme}{bib rule patch failed}}
+
+\patchcmd{\abbreviations}{\fontsize{12}{12}\selectfont\textbf{#1}}%
+  {\fontsize{14}{17}\selectfont\color{cNavy}\textbf{#1}}{}{\PackageWarning{theme}{abbreviations patch failed}}
+
+%---- 圖說與表說 ----
+\captionsetup[figure]{labelfont={bf,small,color=cNavy}, justification=centering, belowskip=-4pt}
+\captionsetup[table]{labelfont={bf,small,color=cNavy}}
+\captionsetup[lstlisting]{labelfont={bf,small,color=cNavy}}
+
+%---- 表格：深藍表頭 ----
+\setlength{\aboverulesep}{0pt}
+\setlength{\belowrulesep}{0pt}
+\newcommand{\themetable}{\renewcommand{\arraystretch}{1.35}\arrayrulecolor{cNavy}}
+\newcommand{\thead}{\rowcolor{cNavy}}
+\newcommand{\hd}[1]{\textcolor{white}{\textbf{#1}}}
+
+%---- Logo 卡片：\logocard{顏色}{圖寬} ----
+\newcommand{\logocard}[2]{%
+  \tcbox[enhanced, colback=white, colframe=#1, boxrule=0.8pt, toprule=2.6mm, arc=1.2mm,
+    left=2.5mm, right=2.5mm, top=2.5mm, bottom=2.5mm, boxsep=0pt]{\includegraphics[width=#2]{tku-logo}}}
+
+%---- 引言、定理、證明 ----
+\tcolorboxenvironment{quote}{enhanced, breakable, colback=cSand!55, frame hidden, boxrule=0pt, sharp corners,
+  borderline west={1.2mm}{0pt}{cNavy}, left=0mm, right=0mm, top=1mm, bottom=1mm, before skip=8pt, after skip=8pt}
+\tcolorboxenvironment{Theorem}{enhanced, breakable, colback=cBlue!28, frame hidden, boxrule=0pt, sharp corners,
+  borderline west={1.2mm}{0pt}{cBlue!80!cNavy}, left=4mm, right=3mm, top=2mm, bottom=2mm, before skip=8pt, after skip=8pt}
+\tcolorboxenvironment{proof}{enhanced, breakable, colback=white, frame hidden, boxrule=0pt, sharp corners,
+  borderline west={1.2mm}{0pt}{cMint}, left=4mm, right=3mm, top=0mm, bottom=0mm, before skip=8pt, after skip=8pt}
+
+%---- 程式碼（自動行號）----
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true,
+  numbers=left, numberstyle=\scriptsize\color{cNavy}, numbersep=18pt,
+  backgroundcolor=\color{cSand!45}, frame=l, framerule=1.2mm, rulecolor=\color{cNavy}, framesep=3mm,
+  xleftmargin=12mm, xrightmargin=0mm, aboveskip=6pt, belowskip=8pt,
+  keywordstyle=\bfseries\color{cNavy}, commentstyle=\color{cGray}, stringstyle=\color{cGreen},
+  breaklines=true, tabsize=4, showstringspaces=false}
+
+%---- 頁首頁尾 ----
+\newcommand{\theme@page}{\tcbox[on line, colback=cNavy, colframe=cNavy, boxrule=0pt, arc=1mm,
+  left=2mm, right=2mm, top=0.7mm, bottom=0.7mm, boxsep=0pt]{\color{white}\bfseries\thepage\,/\,\pageref*{LastPage}}}
+\fancypagestyle{fancy}{%
+  \fancyhf{}%
+  \fancyhead[L]{\fontsize{8.5}{10}\selectfont\color{cNavy}\bfseries\@Title}%
+  \fancyhead[R]{\fontsize{8}{10}\selectfont\theme@page}%
+  \fancyfoot[L]{\fontsize{8}{8}\selectfont\color{cGray}Version \today}%
+  \fancyfoot[R]{\fontsize{8}{8}\selectfont\color{cGray}淡江大學資訊管理學系}%
+  \renewcommand{\headrule}{\ifnum\value{page}=1\else\vspace{3pt}{\color{cBlue}\hrule height 0.8pt}\fi}%
+  \renewcommand{\footrulewidth}{0pt}}
+\pagestyle{fancy}
+\setlength{\headheight}{18pt}
+
+%---- 首頁之後：取消左側空白欄，內文置中加寬 ----
+\newcommand{\themebody}{%
+  \newgeometry{left=2.6cm, right=2.2cm, top=1.3cm, bottom=1.2cm,
+    headheight=18pt, headsep=18pt, footskip=28pt, includehead, includefoot}%
+  \setlength{\extralength}{0pt}%
+  \setlength{\fulllength}{\textwidth}%
+  \fancyheadoffset[L]{0pt}\fancyfootoffset[L]{0pt}%
+  \setstretch{1.25}}
+\endinput

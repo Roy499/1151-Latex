@@ -159,14 +159,13 @@
 \usepackage{xeCJK}
 \setCJKmainfont{Microsoft JhengHei}
 \usepackage{listings}
-\lstset{basicstyle=\ttfamily\small, numbers=left, numberstyle=\tiny\color{gray},
-  frame=single, breaklines=true, keywordstyle=\color{blue}, commentstyle=\color{gray},
-  stringstyle=\color{red!60!black}, tabsize=4, showstringspaces=false}
+\usepackage{theme}                     % 版面主題：配色、標題、表格、程式碼樣式
 %====================
 \begin{document}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \tableofcontents
+\themebody
 \setcounter{section}{-1}
 \section{文件概述}
 
@@ -228,19 +227,21 @@
 Figure~\ref{fig1} 為淡江大學校徽，作為系統的識別圖示。Table~\ref{tab1} 列出市場焦點資料，包含時間、名稱、最新價、漲跌與漲跌幅，作為資訊看板以表格呈現外部資料的範例。
 
 \begin{figure}[H]
-\includegraphics[width=8.0 cm]{tku-logo}
+\centering
+\logocard{cBlue}{3.6cm}
 \caption{This is a figure. Schemes follow the same formatting.\label{fig1}}
-\end{figure}   
-\unskip
+\end{figure}
 
 \begin{table}[H] 
 %\small % Change table font size
 \caption{市場焦點\label{tab1}}
+\themetable
 \begin{tabularx}{\textwidth}{CCCCC}
 \toprule
-\textbf{時間} & \textbf{名稱} & \textbf{最新價} & \textbf{漲跌} & \textbf{漲跌％}\\
+\thead \hd{時間} & \hd{名稱} & \hd{最新價} & \hd{漲跌} & \hd{漲跌％}\\
 \midrule
 12/11 & 台積電     & 2,010.00 & $-$100 & $-$4.74\%\\
+\rowcolor{cSand!50}
 12/12 & 台積電 ADR & 330.97   & +6.71  & +2.07\%\\
 12/12 & 輝達       & 127.530  & +1.96  & +1.56\%\\
 \bottomrule
@@ -249,7 +250,7 @@ Figure~\ref{fig1} 為淡江大學校徽，作為系統的識別圖示。Table~\r
 
 圖示與表格採用一致的編號與標題樣式，讀者可由內文的交互參照直接找到對應的圖表。
 
-寬版圖表會延伸至左側邊界，適合呈現欄位較多的資料；一般圖表則與內文同寬，以維持閱讀的連貫性。
+欄位較多的資料使用寬版圖表，占滿整個版面寬度；一般圖示則置中呈現，以維持閱讀的連貫性。
 
 Figure~\ref{fig2} 以四格子圖展示識別圖示在寬版版面中的排列方式；Table~\ref{tab2} 為寬版表格的版型，預留給後續的功能測試紀錄使用。
 
@@ -257,12 +258,10 @@ Figure~\ref{fig2} 以四格子圖展示識別圖示在寬版版面中的排列�
 \begin{figure}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
 \centering
-\subfloat[\centering]{\includegraphics[width=7.5cm]{tku-logo}}
-%\hfill
-\subfloat[\centering]{\includegraphics[width=7.5cm]{tku-logo}}\\
-\subfloat[\centering]{\includegraphics[width=7.5cm]{tku-logo}}
-%\hfill
-\subfloat[\centering]{\includegraphics[width=7.5cm]{tku-logo}}
+\subfloat[\centering]{\logocard{cSand}{3.0cm}}\hfill
+\subfloat[\centering]{\logocard{cMint}{3.0cm}}\hfill
+\subfloat[\centering]{\logocard{cBlue}{3.0cm}}\hfill
+\subfloat[\centering]{\logocard{cNavy}{3.0cm}}
 \end{adjustwidth}
 \caption{This is a wide figure. Schemes follow the same formatting. If there are multiple panels, they should be listed as follows: (\textbf{a}) Description of what is contained in the first panel. (\textbf{b}) Description of what is contained in the second panel. (\textbf{c}) Description of what is contained in the third panel. (\textbf{d})~Description of what is contained in the fourth panel. Figures should be placed in the main text near the first time they are cited.\label{fig2}}
 \end{figure} 
@@ -270,9 +269,10 @@ Figure~\ref{fig2} 以四格子圖展示識別圖示在寬版版面中的排列�
 \begin{table}[H]
 \caption{This is a wide table. Tables should be placed in the main text near the first time they are~cited.\label{tab2}}
 	\begin{adjustwidth}{-\extralength}{0cm}
+		\themetable
 		\begin{tabularx}{\fulllength}{CCCC}
 			\toprule
-			\textbf{Title 1}	& \textbf{Title 2}	& \textbf{Title 3}     & \textbf{Title 4}\\
+\thead \hd{Title 1}	& \hd{Title 2}	& \hd{Title 3}     & \hd{Title 4}\\
 			\midrule
 \multirow[m]{3}{*}{Entry 1 *}	& Data			& Data			& Data\\
 			  	                   & Data			& Data			& Data\\
@@ -303,11 +303,9 @@ a = 1,
 而路段因施工或活動封閉時則為 $a=0$。計算路線前，系統會先排除所有 $a=0$ 的路段。
 
 一條路線的總成本等於沿途各路段成本的總和。以下式為例，等號左側的 $a$ 改為表示路線總成本，右側的 $b$ 至 $z$ 則依序表示 25 個路段的成本：
-\begin{adjustwidth}{-\extralength}{0cm}
 \begin{equation}
 a = b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + r + s + t + u + v + w + x + y + z
 \end{equation}
-\end{adjustwidth}
 
 單一路段 $e$ 的成本定義為 $w(e)=d(e)\,(1+\alpha g(e))+\beta s(e)$，其中 $d(e)$ 為路段長度，$g(e)\ge 0$ 為坡度，$s(e)$ 在路段有階梯時為 1、否則為 0，$\alpha,\beta\ge 0$ 為權重。一般模式採用較小的權重，無障礙模式則提高 $\alpha$ 與 $\beta$，使路線傾向避開陡坡與階梯。
 
@@ -464,9 +462,10 @@ LD      & Linear dichroism
 \begin{table}[H] 
 \caption{This is a table.\label{tab5}}
 %\newcolumntype{C}{>{\centering\arraybackslash}X}
+\themetable
 \begin{tabularx}{\textwidth}{CCC}
 \toprule
-\textbf{Title 1}	& \textbf{Title 2}	& \textbf{Title 3}\\
+\thead \hd{Title 1}	& \hd{Title 2}	& \hd{Title 3}\\
 \midrule
 Entry 1		& Data			& Data\\
 Entry 2		& Data			& Data\\
